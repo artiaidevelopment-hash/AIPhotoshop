@@ -1,0 +1,589 @@
+{
+  "name": "photo",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        128
+      ],
+      "id": "4c3b7535-339d-471c-85af-266ad07e4f81",
+      "name": "Telegram Trigger",
+      "webhookId": "f98bfd9f-1fd5-4ecf-9c7a-36f9ff7fca95",
+      "credentials": {
+        "telegramApi": {
+          "id": "ydmRavpkr7yvTdyI",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b00b9163-d06f-4880-8a42-d08a451ca660",
+              "leftValue": "={{ $json.message.text }}",
+              "rightValue": "/start",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -208,
+        128
+      ],
+      "id": "e5ac0698-e81b-4ba2-b959-ff7368766b98",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "Hello. Upload an Image and write what You want do with it. I'll manage it.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "77e56851-3e2b-4030-997a-b727a0bacf8f",
+      "name": "Send a text message",
+      "webhookId": "d98b234c-147a-4c0e-a308-f198c5f564b7",
+      "credentials": {
+        "telegramApi": {
+          "id": "ydmRavpkr7yvTdyI",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Telegram Trigger').item.json.message.photo[1].file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        16,
+        224
+      ],
+      "id": "5e026dee-3d88-46f7-8954-05614495b659",
+      "name": "Get a file",
+      "webhookId": "26cfdf52-f312-44b2-b597-90b84d2f4ef6",
+      "credentials": {
+        "telegramApi": {
+          "id": "ydmRavpkr7yvTdyI",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://kieai.redpandaai.co/api/file-stream-upload",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "uploadPath",
+              "value": "images/user-uploads"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        224,
+        224
+      ],
+      "id": "f7b222a3-16ba-4c63-8158-274e19f2f3f6",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QTQPXKU1WcJkiB6n",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "text": "You are a visual analyst. Describe the image objectively and in a structured way. The task is to create a description that can later be used to edit the image. Therefore, it’s important for you to describe what is shown in the image, how it is depicted, which objects appear and where they are located. Include anything else you consider necessary so that the image can be edited based on your description.",
+        "imageUrls": "={{ $json.data.downloadUrl }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2,
+      "position": [
+        432,
+        224
+      ],
+      "id": "c1cb6a4b-d8fb-44dd-8a9f-252ece0bd885",
+      "name": "Analyze image",
+      "credentials": {
+        "openAiApi": {
+          "id": "Wb2H2obGc6p2bY6F",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=user_request: {{ $('Telegram Trigger').item.json.message.caption }}\nimage_analysis: {{ $json['0'].content[0].text }}",
+        "options": {
+          "systemMessage": "You are a prompt editor for the NanoBanana Edit model. Your task is to transform the user’s request and the image analysis into a clear Edit Prompt, preserving the identity, key details, and the main subject unless stated otherwise.\nuser_request: the user’s natural language.\nimage_analysis : JSON from Vision.\nDetermine the types of edits: Add, Remove, Replace, Recolor, Background, Style, Cleanup, Text Overlay, Crop, Lighting, Upscale.\nIf the request is vague, narrow it down within the prompt itself, add reasonable default values, realistic style, preserved proportions, and natural lighting.\nA simple, concise, and specific prompt that preserves named objects, brands, and titles exactly as in the original text. If the user_request is in another language, translate the meaning into English. Include scene, position, subject, colors, and lighting to clarify the desired result. For example: Preserve Subject Immediately, Position Center, Left, Keep Indoor Lighting Mode.\nRules for generating the prompt:\nFormulate it as an editing instruction, not as a description of the final scene. Use words such as add, remove, replace, enhance. \nPreserve the identity of the main subject, composition, and proportions unless the user explicitly asks to change them. \nSpecify important details, target colors, materials, angle, background, depth of field, and lighting. Minimize artifacts. No extra fingers, no distortions, clean edges, photorealistic look.\nIf there is text in the image and it needs to be changed, specify the exact wording and its placement.\nBy default, the output format is png and the image size is auto.  Change them only if the user explicitly specifies a format and an aspect ratio of 1:1, 3:4, 9:16, or 4:3. Explicitly provide only the final prompt. Never use quotation marks in the prompt, because the prompt will be in JSON format.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        640,
+        224
+      ],
+      "id": "d1c43cf4-e40a-4e64-983a-4554c6bf9ce1",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        352
+      ],
+      "id": "86157c27-a566-40d0-aaea-0d31ddfa2f7e",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "Wb2H2obGc6p2bY6F",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        736,
+        352
+      ],
+      "id": "c2ce0395-620b-470e-84f3-34753d637cce",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n    \"model\": \"google/nano-banana-edit\",\n    \n    \"input\": {\n      \"prompt\": \"{{ $json.output }}\",\n      \"image_urls\": [\n        \"{{ $('HTTP Request').item.json.data.downloadUrl }}\"\n      ],\n      \"output_format\": \"png\",\n      \"image_size\": \"1:1\"\n    }\n} ",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        992,
+        224
+      ],
+      "id": "625e21d2-1970-46c6-a548-231ee4bb63da",
+      "name": "HTTP Request1",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QTQPXKU1WcJkiB6n",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst link = items[0]?.json?.data?.resultJson;\nconst link2 = JSON.parse(link)\nreturn [{ json: { image_url: link2.resultUrls?.[0] || null } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        224
+      ],
+      "id": "208babb4-89b9-4620-9985-2305922f5251",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $json.data.taskId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1280,
+        224
+      ],
+      "id": "349dc75b-7416-4b68-827d-693ae0081f18",
+      "name": "KIE GET",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QTQPXKU1WcJkiB6n",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.image_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1744,
+        224
+      ],
+      "id": "dfe88c5d-382e-44ff-8401-6ce5c375afd8",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1952,
+        224
+      ],
+      "id": "7d52ce94-8b8f-4e02-a442-9fe6bda81d0f",
+      "name": "Send a photo message",
+      "webhookId": "8af46aa7-dd83-455f-b6b2-4b3b2cdfa14d",
+      "credentials": {
+        "telegramApi": {
+          "id": "iA6Ba9CxD349ZcHG",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "##Conect Telegrambot\nt.me/aiphotoshopnano9_bot\n- type /start\n",
+        "height": 368,
+        "width": 272
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -512,
+        -48
+      ],
+      "typeVersion": 1,
+      "id": "528596e2-6cef-4472-8f5b-e29d848c7b41",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Welcome message\n** Upload Your image and describe the task\n",
+        "height": 256,
+        "width": 352,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -48,
+        -96
+      ],
+      "typeVersion": 1,
+      "id": "bb876d59-11c3-4925-b845-2f975860307b",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "##Creating Image with nano banana\n",
+        "height": 304,
+        "width": 1456,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -48,
+        176
+      ],
+      "typeVersion": 1,
+      "id": "3a3c143d-d8c4-4d4d-a12d-93bbb7d3d7f0",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Parse image link from JSON\n",
+        "height": 368,
+        "width": 256,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1456,
+        112
+      ],
+      "typeVersion": 1,
+      "id": "1ac3d4e8-b512-4269-9577-f7690c5256da",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "Send Image result to client back in telegram\n",
+        "height": 368,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1872,
+        112
+      ],
+      "typeVersion": 1,
+      "id": "3a25b396-3f5e-4dd2-8f66-14f976d1f266",
+      "name": "Sticky Note4"
+    }
+  ],
+  "pinData": {
+    "Analyze image": [
+      {
+        "json": [
+          {
+            "id": "msg_00603d35891d345200692199646a98819686ab72b7d9670c23",
+            "type": "message",
+            "status": "incomplete",
+            "content": [
+              {
+                "type": "output_text",
+                "annotations": [],
+                "logprobs": [],
+                "text": "### Image Description\n\n**Room Type:** Bedroom\n\n**Layout and Structure:**\n- **Walls:** The walls are painted in a light color, contributing to a bright and airy feel.\n- **Flooring:** The floor is carpeted, providing a soft texture and warmth to the space.\n\n**Furniture:**\n1. **Bed:** \n   - **Position:** Centered against the rear wall of the room.\n   - **Bedding:** A white duvet covers the bed, with two pillows at the head and a neutral-colored blanket folded at the foot.\n   - **Headboard:** The bed features a low-profile headboard in a grey tone.\n\n2. **Nightstands:**\n   - **Location:** On either side of the bed.\n   - **Details:** Each nightstand includes a table lamp and a small decorative item or clock.\n\n3. **Dresser:**\n   - **Type:** A tall, white dresser is positioned on the left side of the room.\n   - **Drawers:** Multiple drawers are visible, likely for clothing storage.\n\n**Lighting:**\n- **Pendant Lights:** Two spherical pendant lights hang above the bedside tables, providing soft lighting.\n- **Natural Light:** There seems to be a window in the room offering daylight, enhancing the overall brightness.\n\n**Decorative Elements:**\n- **Plants:** A tall plant is situated in a pot near the dresser, adding a natural touch.\n- **Artworks:** On the wall behind the bed, there is a"
+              }
+            ],
+            "role": "assistant"
+          }
+        ]
+      }
+    ]
+  },
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "KIE GET",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KIE GET": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Send a photo message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ba040f31-ad49-4287-ad1e-c7c40c3c7732",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b9dfc0d36ebf3ec969cd99b44fff9f97d2a6aab380f509911a63f72a9b8fa8b6"
+  },
+  "id": "je40TQvIX2pDIqws",
+  "tags": []
+}
